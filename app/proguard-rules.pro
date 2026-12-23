@@ -1,0 +1,3 @@
+-keepattributes SourceFile,LineNumberTable
+-keep class com.saba.portal.data.local.** { *; }
+-keep class com.saba.portal.mikrotik.** { *; }
