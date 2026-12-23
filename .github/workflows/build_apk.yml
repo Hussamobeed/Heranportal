@@ -41,6 +41,11 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -n 80 test-output.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
+            err_lines=$(grep -E "(^e: |FAILURE:|What went wrong:|Exception:|FAILED|Could not )" test-output.log | head -n 15 | tr '\n' ' ')
+            if [ -z "$err_lines" ]; then
+              err_lines=$(tail -n 20 test-output.log | tr '\n' ' ')
+            fi
+            echo "::error::$err_lines"
           fi
           exit $code
 
