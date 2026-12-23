@@ -73,7 +73,7 @@ fun EditionEntryScreen(
                 }
             }
             Column {
-                Text("Heran Portal · هران", style = MaterialTheme.typography.headlineSmall)
+                Text("بوابة هران", style = MaterialTheme.typography.headlineSmall)
                 Text(
                     "النسخة الشقيقة لـ Heranjib للموزعين والبقالات",
                     style = MaterialTheme.typography.bodySmall,

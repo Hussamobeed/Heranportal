@@ -1,5 +1,6 @@
 package com.saba.portal
 
+import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -12,8 +13,10 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class PortalDatabaseTest {
 
     private lateinit var db: PortalDatabase
@@ -31,6 +34,12 @@ class PortalDatabaseTest {
     @After
     fun tearDown() {
         db.close()
+    }
+
+    @Test
+    fun appNameIsSingleLanguageArabic() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("بوابة هران", ctx.getString(R.string.app_name))
     }
 
     @Test

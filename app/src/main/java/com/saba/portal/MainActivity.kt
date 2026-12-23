@@ -379,7 +379,7 @@ private fun SabaPortalRoot(vm: PortalViewModel = viewModel()) {
         AlertDialog(
             onDismissRequest = { showPermissionPrompt = false },
             title = { Text("إذن تثبيت التطبيقات") },
-            text = { Text("يرجى السماح لتطبيق Heran Portal بتثبيت التحديثات من الإعدادات ثم إعادة المحاولة.") },
+            text = { Text("يرجى السماح لتطبيق بوابة هران بتثبيت التحديثات من الإعدادات ثم إعادة المحاولة.") },
             confirmButton = {
                 Button(onClick = {
                     showPermissionPrompt = false
