@@ -49,7 +49,17 @@ android {
     targetCompatibility = JavaVersion.VERSION_11
   }
   testOptions {
-    unitTests.isIncludeAndroidResources = true
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        it.testLogging {
+          events("failed")
+          exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+          showCauses = true
+          showStackTraces = true
+        }
+      }
+    }
   }
   buildFeatures {
     buildConfig = true
