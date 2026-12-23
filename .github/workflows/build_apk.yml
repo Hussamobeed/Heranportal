@@ -31,7 +31,18 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Run Unit Tests
-        run: gradle testDebugUnitTest --stacktrace
+        shell: bash
+        run: |
+          set +e
+          gradle testDebugUnitTest --stacktrace > test-output.log 2>&1
+          code=$?
+          cat test-output.log
+          if [ $code -ne 0 ]; then
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 test-output.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
 
       - name: Read version from tag
         id: version
