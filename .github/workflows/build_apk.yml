@@ -30,6 +30,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Cache Robolectric runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-runtime-${{ runner.os }}-sdk34
+
       - name: Run Unit Tests
         shell: bash
         run: |
