@@ -10,9 +10,11 @@ import com.google.android.material.textfield.TextInputEditText
 import com.saba.portal.data.local.GroceryShopEntity
 import com.saba.portal.data.local.SavedAccountEntity
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -23,6 +25,22 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = SabaPortalApp::class)
 class MainActivityStartupTest {
+
+    @Before
+    fun resetState() {
+        val app = ApplicationProvider.getApplicationContext<SabaPortalApp>()
+        runBlocking {
+            app.database.portalDao().deactivateAllAccounts()
+        }
+    }
+
+    @After
+    fun cleanupState() {
+        val app = ApplicationProvider.getApplicationContext<SabaPortalApp>()
+        runBlocking {
+            app.database.portalDao().deactivateAllAccounts()
+        }
+    }
 
     @Test
     fun mainActivityInflatesDistributorAccountingEntryWithoutCrashing() {
