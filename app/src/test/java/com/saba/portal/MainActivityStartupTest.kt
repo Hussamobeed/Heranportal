@@ -1,10 +1,14 @@
 package com.saba.portal
 
+import android.os.Looper
+import android.view.View
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -12,9 +16,17 @@ import org.robolectric.annotation.Config
 class MainActivityStartupTest {
 
     @Test
-    fun mainActivityStartsWithoutCrashing() {
+    fun mainActivityStartsAndMeasuresWithoutCrashing() {
         val controller = Robolectric.buildActivity(MainActivity::class.java)
-        val activity = controller.setup().get()
+        val activity = controller.setup().visible().get()
         assertNotNull(activity)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        val decor = activity.window.decorView
+        val widthSpec = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+        val heightSpec = View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY)
+        decor.measure(widthSpec, heightSpec)
+        decor.layout(0, 0, 1080, 2400)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(decor.measuredWidth > 0)
     }
 }

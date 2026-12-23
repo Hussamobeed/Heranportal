@@ -15,12 +15,43 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import android.content.Context
+import android.graphics.Typeface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontLoadingStrategy
+import androidx.core.content.res.ResourcesCompat
 import com.saba.portal.R
 
-val CairoFontFamily = FontFamily(
-    Font(R.font.cairo_regular, FontWeight.Normal),
-    Font(R.font.cairo_bold, FontWeight.Bold)
-)
+private fun resolveSafeCairoFontFamily(context: Context): FontFamily {
+    val assetsAvailable = runCatching {
+        Typeface.createFromAsset(context.assets, "fonts/cairo_regular.ttf") != null &&
+            Typeface.createFromAsset(context.assets, "fonts/cairo_bold.ttf") != null
+    }.getOrDefault(false)
+    if (assetsAvailable) {
+        return runCatching {
+            FontFamily(
+                Font("fonts/cairo_regular.ttf", context.assets, FontWeight.Normal),
+                Font("fonts/cairo_bold.ttf", context.assets, FontWeight.Bold)
+            )
+        }.getOrElse { FontFamily.SansSerif }
+    }
+
+    val resourceAvailable = runCatching {
+        ResourcesCompat.getFont(context, R.font.cairo_regular) != null &&
+            ResourcesCompat.getFont(context, R.font.cairo_bold) != null
+    }.getOrDefault(false)
+    if (resourceAvailable) {
+        return runCatching {
+            FontFamily(
+                Font(R.font.cairo_regular, FontWeight.Normal, loadingStrategy = FontLoadingStrategy.OptionalLocal),
+                Font(R.font.cairo_bold, FontWeight.Bold, loadingStrategy = FontLoadingStrategy.OptionalLocal)
+            )
+        }.getOrElse { FontFamily.SansSerif }
+    }
+
+    return FontFamily.SansSerif
+}
 
 object SabaColors {
     val Primary = Color(0xFF0061A4)
@@ -68,16 +99,22 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFFB4AB)
 )
 
-private val SabaTypography = Typography(
-    headlineSmall = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp),
-    titleLarge = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp),
-    titleMedium = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp),
-    bodyLarge = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp),
-    bodyMedium = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp),
-    bodySmall = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp),
-    labelLarge = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp),
-    labelMedium = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp),
-    labelSmall = TextStyle(fontFamily = CairoFontFamily, fontWeight = FontWeight.Normal, fontSize = 10.sp)
+private fun sabaTypography(fontFamily: FontFamily): Typography = Typography(
+    displayLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 32.sp),
+    displayMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp),
+    displaySmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+    headlineLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+    headlineMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp),
+    headlineSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp),
+    titleLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp),
+    titleMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp),
+    titleSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+    bodyLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp),
+    bodyMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp),
+    bodySmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp),
+    labelLarge = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp),
+    labelMedium = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp),
+    labelSmall = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = 10.sp)
 )
 
 @Composable
@@ -85,10 +122,13 @@ fun SabaPortalTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val fontFamily = remember(context) { resolveSafeCairoFontFamily(context) }
+    val typography = remember(fontFamily) { sabaTypography(fontFamily) }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = SabaTypography,
+            typography = typography,
             content = content
         )
     }
