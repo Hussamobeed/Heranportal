@@ -1,17 +1,27 @@
 package com.saba.portal.ui
 
 import android.content.Context
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
+import android.view.LayoutInflater
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.saba.portal.R
 import com.saba.portal.data.local.GroceryShopEntity
 import com.saba.portal.data.local.LedgerMovementEntity
+import com.saba.portal.databinding.DialogAccountingEntryBinding
+import com.saba.portal.databinding.DialogConfirmMovementBinding
 import com.saba.portal.domain.MoneyFormat
+import kotlin.math.abs
 
 object PortalDialogs {
 
@@ -146,50 +156,148 @@ object PortalDialogs {
             Toast.makeText(context, "أضف بقالة أولاً", Toast.LENGTH_SHORT).show()
             return
         }
-        val box = container(context)
-        val shopSpinner = if (preselectedShop == null) {
-            Spinner(context).apply {
-                adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, shops.map { it.name })
-            }
-        } else null
 
-        if (shopSpinner != null) {
-            box.addView(label(context, "اختر البقالة"))
-            box.addView(shopSpinner)
-        } else if (preselectedShop != null) {
-            box.addView(label(context, "البقالة: ${preselectedShop.name}"))
+        val binding = DialogAccountingEntryBinding.inflate(LayoutInflater.from(context))
+        var selectedShop: GroceryShopEntity? = preselectedShop
+
+        if (preselectedShop != null) {
+            binding.tilShopPicker.visibility = View.GONE
+            binding.tvSelectedShopLabel.visibility = View.VISIBLE
+            binding.tvSelectedShopLabel.text = "البقالة: ${preselectedShop.name}"
+        } else {
+            val labels = shops.map { shop ->
+                if (shop.phone.isNotBlank()) "${shop.name} (${shop.phone})" else shop.name
+            }
+            val labelToShop = labels.zip(shops).toMap()
+            val adapter = ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, labels)
+            binding.actvShopPicker.setAdapter(adapter)
+            binding.actvShopPicker.setText("", false) // Starts EMPTY — user must choose
+
+            binding.actvShopPicker.setOnItemClickListener { _, _, position, _ ->
+                val pickedLabel = adapter.getItem(position)
+                selectedShop = labelToShop[pickedLabel]
+                binding.tilShopPicker.error = null
+            }
+            binding.actvShopPicker.setOnClickListener {
+                binding.actvShopPicker.showDropDown()
+            }
+            binding.actvShopPicker.setOnFocusChangeListener { _, hasFocus ->
+                if (hasFocus) binding.actvShopPicker.showDropDown()
+            }
+            binding.actvShopPicker.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    val txt = s?.toString()?.trim().orEmpty()
+                    selectedShop = labelToShop[txt]
+                    if (selectedShop != null) {
+                        binding.tilShopPicker.error = null
+                    }
+                }
+            })
         }
 
-        val etAmount = inputField(
-            context,
-            "المبلغ",
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-        )
-        val etNote = inputField(context, "الوصف (اختياري)")
-        box.addView(label(context, "المبلغ"))
-        box.addView(etAmount)
-        box.addView(label(context, "الوصف (اختياري - يُدرج في الرسالة إن وُجد)"))
-        box.addView(etNote)
-
-        MaterialAlertDialogBuilder(context)
+        val entryDialog = MaterialAlertDialogBuilder(context)
             .setTitle(accountingKindLabel(fixedKind))
-            .setView(box)
-            .setPositiveButton("حفظ") { _, _ ->
-                val targetShop = preselectedShop ?: shops[shopSpinner!!.selectedItemPosition]
-                val amountMinor = MoneyFormat.parseToMinor(etAmount.text.toString())
-                if (amountMinor == null || amountMinor <= 0L) {
-                    Toast.makeText(context, "أدخل مبلغاً صحيحاً", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+            .setView(binding.root)
+            .setPositiveButton("حفظ", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+
+        entryDialog.setOnShowListener {
+            entryDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val targetShop = selectedShop
+                if (targetShop == null) {
+                    binding.tilShopPicker.error = "اختر البقالة من القائمة أولاً"
+                    binding.actvShopPicker.requestFocus()
+                    binding.actvShopPicker.showDropDown()
+                    return@setOnClickListener
                 }
-                vm.recordShopMovement(
+                val amountMinor = MoneyFormat.parseToMinor(binding.etAmount.text.toString())
+                if (amountMinor == null || amountMinor <= 0L) {
+                    binding.tilAmount.error = "أدخل مبلغاً صحيحاً"
+                    binding.etAmount.requestFocus()
+                    return@setOnClickListener
+                }
+                binding.tilAmount.error = null
+                val note = binding.etNote.text.toString().trim()
+
+                showColoredConfirmDialog(
+                    context = context,
                     shop = targetShop,
                     kind = fixedKind,
                     amountMinor = amountMinor,
-                    note = etNote.text.toString().trim(),
-                    onSaved = onSaved
-                )
+                    note = note
+                ) {
+                    entryDialog.dismiss()
+                    vm.recordShopMovement(
+                        shop = targetShop,
+                        kind = fixedKind,
+                        amountMinor = amountMinor,
+                        note = note,
+                        onSaved = onSaved
+                    )
+                }
             }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        }
+        entryDialog.show()
+    }
+
+    private fun showColoredConfirmDialog(
+        context: Context,
+        shop: GroceryShopEntity,
+        kind: String,
+        amountMinor: Long,
+        note: String,
+        onConfirm: () -> Unit
+    ) {
+        val b = DialogConfirmMovementBinding.inflate(LayoutInflater.from(context))
+        val cur = shop.currency
+        val (bgRes, fgRes, btnRes) = when (kind) {
+            "credit" -> Triple(R.color.m3_secondary_container, R.color.m3_on_secondary_container, R.color.m3_secondary)
+            "return" -> Triple(R.color.m3_tertiary_container, R.color.m3_on_tertiary_container, R.color.m3_tertiary)
+            else -> Triple(R.color.m3_error_container, R.color.m3_error, R.color.m3_error)
+        }
+        val bgColor = ContextCompat.getColor(context, bgRes)
+        val fgColor = ContextCompat.getColor(context, fgRes)
+        val btnColor = ContextCompat.getColor(context, btnRes)
+
+        b.confirmHeaderBanner.setBackgroundColor(bgColor)
+        b.tvConfirmTitle.text = "تأكيد ${accountingKindLabel(kind)}"
+        b.tvConfirmTitle.setTextColor(fgColor)
+        b.tvConfirmAmount.text = MoneyFormat.formatMinor(amountMinor, cur)
+        b.tvConfirmAmount.setTextColor(fgColor)
+        b.tvConfirmShop.text = "البقالة: ${shop.name}"
+
+        if (note.isNotBlank()) {
+            b.tvConfirmNote.visibility = View.VISIBLE
+            b.tvConfirmNote.text = "الوصف: $note"
+        } else {
+            b.tvConfirmNote.visibility = View.GONE
+        }
+
+        val delta = if (kind == "credit" || kind == "return") -amountMinor else amountMinor
+        val afterMinor = shop.balanceMinor + delta
+        val fmtBal = { v: Long ->
+            when {
+                v > 0L -> "عليه ${MoneyFormat.formatMinor(v, cur)}"
+                v < 0L -> "له ${MoneyFormat.formatMinor(abs(v), cur)}"
+                else -> "مصفّى"
+            }
+        }
+        b.tvConfirmBalanceChange.text = "الرصيد: ${fmtBal(shop.balanceMinor)}  ←  ${fmtBal(afterMinor)}"
+
+        val confirmDialog = MaterialAlertDialogBuilder(context)
+            .setView(b.root)
+            .setPositiveButton("تأكيد وحفظ") { _, _ -> onConfirm() }
+            .setNegativeButton("رجوع للتعديل", null)
+            .create()
+
+        confirmDialog.setOnShowListener {
+            val pos = confirmDialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            pos.setBackgroundColor(btnColor)
+            pos.setTextColor(ContextCompat.getColor(context, R.color.m3_on_primary))
+        }
+        confirmDialog.show()
     }
 }

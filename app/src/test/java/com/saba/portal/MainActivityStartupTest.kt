@@ -145,4 +145,18 @@ class MainActivityStartupTest {
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewSettings).visibility)
     }
+
+    @Test
+    fun accountingEntryAndConfirmDialogsInflateCleanly() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java)
+        val activity = controller.setup().visible().get()
+        val entryView = activity.layoutInflater.inflate(R.layout.dialog_accounting_entry, null)
+        val picker = entryView.findViewById<com.google.android.material.textfield.MaterialAutoCompleteTextView>(R.id.actvShopPicker)
+        assertNotNull(picker)
+        assertEquals("", picker.text.toString())
+
+        val confirmView = activity.layoutInflater.inflate(R.layout.dialog_confirm_movement, null)
+        assertNotNull(confirmView.findViewById<View>(R.id.confirmHeaderBanner))
+        assertNotNull(confirmView.findViewById<View>(R.id.tvConfirmBalanceChange))
+    }
 }
