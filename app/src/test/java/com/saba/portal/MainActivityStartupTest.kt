@@ -125,6 +125,9 @@ class MainActivityStartupTest {
         }
 
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewDistHome).visibility)
+        assertNotNull(activity.findViewById<View>(R.id.tvDistNetBalance))
+        assertNotNull(activity.findViewById<View>(R.id.tvTotalReceivable))
+        assertNotNull(activity.findViewById<View>(R.id.tvTotalPayable))
         assertNotNull(activity.findViewById<View>(R.id.btnQuickDebit))
         assertNotNull(activity.findViewById<View>(R.id.btnQuickCredit))
         assertNotNull(activity.findViewById<View>(R.id.btnQuickReturn))

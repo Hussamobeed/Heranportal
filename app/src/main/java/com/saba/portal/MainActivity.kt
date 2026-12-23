@@ -258,8 +258,8 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch { vm.savedAccounts.collect { renderEntryAccounts(it) } }
                 launch { vm.activeAccount.collect { renderCurrentScreen() } }
-                launch { vm.amountsHidden.collect { renderShops(); renderMovements() } }
-                launch { vm.shops.collect { renderShops(); renderMovements() } }
+                launch { vm.amountsHidden.collect { renderHome(); renderShops(); renderMovements() } }
+                launch { vm.shops.collect { renderHome(); renderShops(); renderMovements() } }
                 launch { vm.movements.collect { renderMovements() } }
                 launch {
                     vm.outbox.collect { list ->
@@ -309,6 +309,7 @@ class MainActivity : AppCompatActivity() {
         when (activeTab) {
             R.id.nav_dist_home -> {
                 binding.viewDistHome.root.visibility = View.VISIBLE
+                renderHome()
             }
             R.id.nav_dist_shops -> {
                 binding.viewDistShops.root.visibility = View.VISIBLE
@@ -341,6 +342,25 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         )
+    }
+
+    private fun renderHome() {
+        val acc = vm.activeAccount.value ?: return
+        val cur = acc.currency
+        val shops = vm.shops.value
+        val receivable = shops.filter { it.balanceMinor > 0L }.sumOf { it.balanceMinor }
+        val payable = shops.filter { it.balanceMinor < 0L }.sumOf { abs(it.balanceMinor) }
+        val net = receivable - payable
+
+        binding.viewDistHome.tvDistGreeting.text = "مرحباً ${acc.displayName}"
+        binding.viewDistHome.tvDistNetBalance.text = when {
+            net > 0L -> "صافي لكم: ${formatAmount(net, cur)}"
+            net < 0L -> "صافي عليكم: ${formatAmount(abs(net), cur)}"
+            else -> formatAmount(0L, cur)
+        }
+        binding.viewDistHome.tvDistShopsCount.text = "إجمالي البقالات: ${shops.size}"
+        binding.viewDistHome.tvTotalReceivable.text = formatAmount(receivable, cur)
+        binding.viewDistHome.tvTotalPayable.text = formatAmount(payable, cur)
     }
 
     private fun renderShops() {
