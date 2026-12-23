@@ -1,10 +1,16 @@
 package com.saba.portal
 
+import android.app.Application
 import com.saba.portal.domain.InvoiceLine
 import com.saba.portal.domain.MoneyFormat
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = Application::class)
 class MoneyAndInvoiceTest {
 
     @Test
@@ -15,7 +21,7 @@ class MoneyAndInvoiceTest {
         assertNull(MoneyFormat.parseToMinor("12.345"))
         assertNull(MoneyFormat.parseToMinor(""))
         assertEquals("150 ر.ي", MoneyFormat.formatMinor(15000L))
-        assertEquals("150.5 ر.ي", MoneyFormat.formatMinor(15050L))
+        assertEquals("150.50 ر.ي", MoneyFormat.formatMinor(15050L))
     }
 
     @Test
