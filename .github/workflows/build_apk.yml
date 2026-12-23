@@ -70,7 +70,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ secrets.KEYSTORE_SHA256 }}
         run: |
+          set -euo pipefail
           extra_args=""
           if [ -n "${{ steps.version.outputs.name }}" ]; then
             extra_args="-PappVersionName=${{ steps.version.outputs.name }} -PappVersionCode=${{ steps.version.outputs.code }}"
@@ -85,17 +87,32 @@ jobs:
               -Pandroid.injected.signing.key.password="$KEY_PASSWORD" \
               $extra_args \
               --stacktrace
-            echo "path=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_OUTPUT"
+            apk_path="app/build/outputs/apk/release/app-release.apk"
+            apk_signer=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+            "$apk_signer" verify --verbose --print-certs "$apk_path" > app/build/outputs/apk/release/signing-report.txt
+            cat app/build/outputs/apk/release/signing-report.txt
+            cert=$(sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' app/build/outputs/apk/release/signing-report.txt | tr '[:upper:]' '[:lower:]' | tr -d ' :' | sort -u)
+            echo "sha256=$cert" >> "$GITHUB_OUTPUT"
+            if [ -n "$EXPECTED_CERT_SHA256" ]; then
+              expected=$(echo "$EXPECTED_CERT_SHA256" | tr '[:upper:]' '[:lower:]' | tr -d ' :')
+              test "$cert" = "$expected"
+            fi
+            echo "path=$apk_path" >> "$GITHUB_OUTPUT"
+            echo "report=app/build/outputs/apk/release/signing-report.txt" >> "$GITHUB_OUTPUT"
           else
+            echo "::warning::KEYSTORE_BASE64 secret is not configured; falling back to ephemeral debug signing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD secrets for a fixed release key signature."
             gradle assembleDebug $extra_args --stacktrace
             echo "path=app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_OUTPUT"
+            echo "report=" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: heranportal-apk
-          path: ${{ steps.apk.outputs.path }}
+          path: |
+            ${{ steps.apk.outputs.path }}
+            ${{ steps.apk.outputs.report }}
           retention-days: 14
 
       - name: Publish GitHub Release
