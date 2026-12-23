@@ -108,6 +108,7 @@ data class GroceryShopEntity(
     val collectionDueDate: String? = null,
     val collectionNote: String = "",
     val notes: String = "",
+    val notifyChannel: String = "none", // "none" | "sms" | "whatsapp"
     val syncState: String = "synced"
 )
 

@@ -76,6 +76,9 @@ interface PortalDao {
     @Query("SELECT * FROM grocery_shops WHERE accountKey = :accountKey AND id = :shopId LIMIT 1")
     suspend fun getShop(accountKey: String, shopId: String): GroceryShopEntity?
 
+    @Query("SELECT * FROM grocery_shops WHERE accountKey = :accountKey AND id = :shopId LIMIT 1")
+    fun observeShop(accountKey: String, shopId: String): Flow<GroceryShopEntity?>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertShops(items: List<GroceryShopEntity>)
 

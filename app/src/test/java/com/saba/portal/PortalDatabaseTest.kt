@@ -95,4 +95,24 @@ class PortalDatabaseTest {
         val remainingAvailable = dao.observeVouchers(accKey).first().count { it.status == "available" }
         assertEquals(1, remainingAvailable)
     }
+
+    @Test
+    fun shopPersistsNotifyChannelAndIsObservableById() = runTest {
+        val accKey = "distributor:d1"
+        val shop = GroceryShopEntity(
+            id = "s-notify",
+            accountKey = accKey,
+            name = "بقالة الهدى",
+            phone = "771234567",
+            notifyChannel = "whatsapp"
+        )
+        dao.upsertShop(shop)
+        val loaded = dao.observeShop(accKey, "s-notify").first()
+        assertNotNull(loaded)
+        assertEquals("whatsapp", loaded!!.notifyChannel)
+        assertEquals("771234567", loaded.phone)
+
+        dao.upsertShop(loaded.copy(notifyChannel = "sms"))
+        assertEquals("sms", dao.getShop(accKey, "s-notify")!!.notifyChannel)
+    }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true"
@@ -22,10 +23,9 @@
                 android:id="@+id/tvDistGreeting"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="محفظة الموزع"
-                android:textColor="@color/m3_on_primary"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:text="دفتر حسابات الموزع"
+                android:textColor="#E2E8F0"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/tvDistNetBalance"
@@ -38,68 +38,90 @@
                 android:textStyle="bold" />
 
             <TextView
-                android:id="@+id/tvDistKpiSummary"
+                android:id="@+id/tvDistShopsCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="2dp"
+                android:text="صافي أرصدة البقالات"
                 android:textColor="#E2E8F0"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:layout_marginBottom="8dp"
-            android:text="الإجراءات السريعة"
-            android:textColor="@color/m3_on_surface"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnQuickDeliver"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
-                android:text="تسليم بقالة" />
+                app:cardBackgroundColor="@color/m3_error_container"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnQuickReturn"
-                style="@style/Widget.Material3.Button.TonalButton"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="لكم عند البقالات"
+                        android:textColor="@color/m3_error"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvTotalReceivable"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="0 ر.ي"
+                        android:textColor="@color/m3_error"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:text="مرتجع كروت" />
-        </LinearLayout>
+                app:cardBackgroundColor="@color/m3_secondary_container"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="0dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:orientation="horizontal">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnQuickRemit"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="سداد / حوالة" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="عليكم للبقالات"
+                        android:textColor="@color/m3_on_secondary_container"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnQuickUrgent"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="صرف طارئ" />
+                    <TextView
+                        android:id="@+id/tvTotalPayable"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="0 ر.ي"
+                        android:textColor="@color/m3_on_secondary_container"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
         <TextView
@@ -107,29 +129,56 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="8dp"
-            android:text="فئات العهدة والمخزون المتاح"
+            android:text="تسجيل حركة سريعة"
             android:textColor="@color/m3_on_surface"
             android:textSize="15sp"
             android:textStyle="bold" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvCustodyPlans"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:nestedScrollingEnabled="false" />
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnQuickDebit"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="قيد مالي عليه"
+                app:backgroundTint="@color/m3_error" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnQuickCredit"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="قيد مالي له"
+                app:backgroundTint="@color/m3_secondary" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnQuickReturn"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="مرتجع كروت"
+            app:strokeColor="@color/m3_tertiary" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="18dp"
             android:layout_marginBottom="8dp"
-            android:text="دفعات العهدة"
+            android:text="آخر الحركات المالية"
             android:textColor="@color/m3_on_surface"
             android:textSize="15sp"
             android:textStyle="bold" />
 
         <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvCustodies"
+            android:id="@+id/rvRecentMovements"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:nestedScrollingEnabled="false" />

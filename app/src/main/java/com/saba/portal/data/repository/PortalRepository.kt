@@ -28,6 +28,7 @@ class PortalRepository(
     fun observeCustodyPlans(key: String) = dao.observeCustodyPlans(key)
     fun observeVouchers(key: String) = dao.observeVouchers(key)
     fun observeShops(key: String) = dao.observeShops(key)
+    fun observeShop(key: String, shopId: String) = dao.observeShop(key, shopId)
     fun observeAllPrices(key: String) = dao.observeAllPrices(key)
     fun observePricesForGrocery(key: String, groceryId: String) = dao.observePricesForGrocery(key, groceryId)
     fun observeMovements(key: String) = dao.observeMovements(key)
@@ -318,6 +319,7 @@ class PortalRepository(
                     collectionDueDate = o.optString("collectionDueDate").takeIf { it.isNotBlank() && it != "null" },
                     collectionNote = o.optString("collectionNote", ""),
                     notes = o.optString("notes", ""),
+                    notifyChannel = o.optString("notifyChannel", "none"),
                     syncState = "synced"
                 )
             }
@@ -591,8 +593,10 @@ class PortalRepository(
         name: String,
         phone: String,
         notes: String,
-        currency: String
+        currency: String,
+        notifyChannel: String = "none"
     ) = withContext(Dispatchers.IO) {
+        val cleanChannel = if (notifyChannel == "sms" || notifyChannel == "whatsapp") notifyChannel else "none"
         val opId = UUID.randomUUID().toString()
         val id = UUID.randomUUID().toString()
         val shop = GroceryShopEntity(
@@ -604,6 +608,7 @@ class PortalRepository(
             active = true,
             balanceMinor = 0L,
             notes = notes.trim(),
+            notifyChannel = cleanChannel,
             syncState = "pending"
         )
         dao.upsertShop(shop)
@@ -618,6 +623,42 @@ class PortalRepository(
                     .put("phone", shop.phone)
                     .put("notes", shop.notes)
                     .put("currency", shop.currency)
+                    .put("notifyChannel", cleanChannel)
+                    .toString(),
+                createdAt = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun updateShop(
+        accountKey: String,
+        shop: GroceryShopEntity,
+        name: String,
+        phone: String,
+        notes: String,
+        notifyChannel: String
+    ) = withContext(Dispatchers.IO) {
+        val cleanChannel = if (notifyChannel == "sms" || notifyChannel == "whatsapp") notifyChannel else "none"
+        val updated = shop.copy(
+            name = name.trim(),
+            phone = phone.trim(),
+            notes = notes.trim(),
+            notifyChannel = cleanChannel,
+            syncState = "pending"
+        )
+        val opId = UUID.randomUUID().toString()
+        dao.upsertShop(updated)
+        dao.enqueueOutbox(
+            OutboxOpEntity(
+                operationId = opId,
+                accountKey = accountKey,
+                action = "shop.update",
+                payloadJson = JSONObject()
+                    .put("shopId", updated.id)
+                    .put("name", updated.name)
+                    .put("phone", updated.phone)
+                    .put("notes", updated.notes)
+                    .put("notifyChannel", cleanChannel)
                     .toString(),
                 createdAt = System.currentTimeMillis()
             )

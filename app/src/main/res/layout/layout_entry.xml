@@ -31,50 +31,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="بوابة الموزعين ونقاط البيع والاتصال المباشر مع سحابة صبا وMikroTik"
+                android:text="تطبيق حسابات الموزع وإدارة أرصدة البقالات مع إشعارات SMS وواتساب والمزامنة السحابية"
                 android:textColor="#E2E8F0"
                 android:textSize="13sp" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="8dp"
-            android:text="اختر بوابة الدخول"
-            android:textColor="@color/m3_on_surface"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnModeDistributor"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:text="نسخة الموزع" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnModeGrocery"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="نسخة البقالة" />
-        </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnOpenStandaloneTools"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="فحص الكروت وراوتر MikroTik مباشرة (بدون دخول)" />
 
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDistributorAuth"
@@ -95,9 +55,9 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="دخول الموزع أو ربط ملف الصلاحية"
+                    android:text="دخول حساب الموزع"
                     android:textColor="@color/m3_on_surface"
-                    android:textSize="15sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -105,14 +65,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:hint="رابط API (سحابة صبا أو الخادم)">
+                    android:hint="رابط API السحابي">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etDistEndpoint"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textUri"
-                        android:singleLine="true" />
+                        android:singleLine="true"
+                        android:text="https://jvexyrhpqofmqqisigpr.supabase.co/functions/v1/api" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
@@ -120,7 +81,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:hint="رمز الحساب / اسم المستخدم">
+                    android:hint="معرّف الموزع (مثال: DIST-123456)">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etDistCode"
@@ -149,14 +110,22 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="تسجيل دخول الموزع" />
+                    android:text="تسجيل الدخول" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="أو الربط الفوري عبر حزمة JSON من لوحة سابا"
+                    android:textColor="@color/m3_on_surface_variant"
+                    android:textSize="12sp" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:hint="أو لصق حزمة الربط JSON هنا">
+                    android:layout_marginTop="6dp"
+                    android:hint="لصق حزمة الربط JSON هنا">
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/etDistBundleJson"
@@ -187,100 +156,6 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="ربط فوري" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardGroceryAuth"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/m3_surface_card"
-            app:cardCornerRadius="16dp"
-            app:strokeColor="@color/m3_outline"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="دخول البقالة / تفعيل كود الدعوة"
-                    android:textColor="@color/m3_on_surface"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:hint="رابط API">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etGroceryEndpoint"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textUri"
-                        android:singleLine="true" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="كود الدعوة أو رمز البقالة">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etGroceryCode"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:singleLine="true" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:hint="كلمة المرور">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etGroceryPassword"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textPassword"
-                        android:singleLine="true" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnGroceryLogin"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:text="دخول البقالة" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnGroceryInvite"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="تفعيل كود دعوة" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

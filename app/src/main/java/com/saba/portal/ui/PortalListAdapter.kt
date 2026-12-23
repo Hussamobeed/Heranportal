@@ -3,9 +3,12 @@ package com.saba.portal.ui
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.annotation.ColorRes
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.saba.portal.R
 import com.saba.portal.databinding.ItemPortalRowBinding
 
 data class PortalRowUi(
@@ -14,8 +17,10 @@ data class PortalRowUi(
     val subtitle: String = "",
     val badge: String = "",
     val trailing: String = "",
+    @ColorRes val trailingColorRes: Int? = null,
     val primaryLabel: String = "",
     val secondaryLabel: String = "",
+    val onCardClick: (() -> Unit)? = null,
     val onPrimary: (() -> Unit)? = null,
     val onSecondary: (() -> Unit)? = null
 )
@@ -34,6 +39,16 @@ class PortalListAdapter : ListAdapter<PortalRowUi, PortalListAdapter.RowHolder>(
         val b = holder.binding
         b.rowTitle.text = item.title
 
+        if (item.onCardClick != null) {
+            b.root.isClickable = true
+            b.root.isFocusable = true
+            b.root.setOnClickListener { item.onCardClick.invoke() }
+        } else {
+            b.root.setOnClickListener(null)
+            b.root.isClickable = false
+            b.root.isFocusable = false
+        }
+
         if (item.subtitle.isNotBlank()) {
             b.rowSubtitle.visibility = View.VISIBLE
             b.rowSubtitle.text = item.subtitle
@@ -51,6 +66,8 @@ class PortalListAdapter : ListAdapter<PortalRowUi, PortalListAdapter.RowHolder>(
         if (item.trailing.isNotBlank()) {
             b.rowTrailing.visibility = View.VISIBLE
             b.rowTrailing.text = item.trailing
+            val colorRes = item.trailingColorRes ?: R.color.m3_primary
+            b.rowTrailing.setTextColor(ContextCompat.getColor(b.root.context, colorRes))
         } else {
             b.rowTrailing.visibility = View.GONE
         }
@@ -87,6 +104,7 @@ class PortalListAdapter : ListAdapter<PortalRowUi, PortalListAdapter.RowHolder>(
                 oldItem.subtitle == newItem.subtitle &&
                 oldItem.badge == newItem.badge &&
                 oldItem.trailing == newItem.trailing &&
+                oldItem.trailingColorRes == newItem.trailingColorRes &&
                 oldItem.primaryLabel == newItem.primaryLabel &&
                 oldItem.secondaryLabel == newItem.secondaryLabel
     }

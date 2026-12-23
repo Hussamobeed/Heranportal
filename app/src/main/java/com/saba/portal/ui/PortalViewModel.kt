@@ -170,12 +170,27 @@ class PortalViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun createShop(name: String, phone: String, notes: String) {
+    fun observeShop(shopId: String): Flow<GroceryShopEntity?> = activeKey
+        .flatMapLatest { k -> if (k.isEmpty()) flowOf(null) else repo.observeShop(k, shopId) }
+
+    fun observeShopMovements(shopId: String): Flow<List<LedgerMovementEntity>> = activeKey
+        .flatMapLatest { k -> if (k.isEmpty()) flowOf(emptyList()) else repo.observeShopMovements(k, shopId) }
+
+    fun createShop(name: String, phone: String, notes: String, notifyChannel: String = "none") {
         val acc = activeAccount.value ?: return
         launchTask {
-            repo.createOrUpdateShop(acc.accountKey, name, phone, notes, acc.currency)
+            repo.createOrUpdateShop(acc.accountKey, name, phone, notes, acc.currency, notifyChannel)
             PortalSyncWorker.enqueueNow(app)
             _statusMessage.value = "تم حفظ البقالة وجاري المزامنة"
+        }
+    }
+
+    fun updateShop(shop: GroceryShopEntity, name: String, phone: String, notes: String, notifyChannel: String) {
+        val acc = activeAccount.value ?: return
+        launchTask {
+            repo.updateShop(acc.accountKey, shop, name, phone, notes, notifyChannel)
+            PortalSyncWorker.enqueueNow(app)
+            _statusMessage.value = "تم تحديث بيانات البقالة وإعدادات الإشعارات"
         }
     }
 
@@ -197,12 +212,20 @@ class PortalViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun recordShopMovement(shop: GroceryShopEntity, kind: String, amountMinor: Long, note: String) {
+    fun recordShopMovement(
+        shop: GroceryShopEntity,
+        kind: String,
+        amountMinor: Long,
+        note: String,
+        onSaved: (GroceryShopEntity, LedgerMovementEntity) -> Unit = { _, _ -> }
+    ) {
         val acc = activeAccount.value ?: return
         launchTask {
-            repo.recordShopMovement(acc.accountKey, shop, kind, amountMinor, note)
+            val movement = repo.recordShopMovement(acc.accountKey, shop, kind, amountMinor, note)
+            val updatedShop = shop.copy(balanceMinor = movement.balanceAfterMinor)
             PortalSyncWorker.enqueueNow(app)
-            _statusMessage.value = "تم تسجيل القيد المالي"
+            _statusMessage.value = "تم حفظ الحركة المالية"
+            onSaved(updatedShop, movement)
         }
     }
 
