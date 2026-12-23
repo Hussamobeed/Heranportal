@@ -37,6 +37,9 @@ object GitHubUpdateManager {
         "https://api.github.com/repos/Hussamobeed/Heranportal/releases"
     private const val RELEASES_HTML_URL =
         "https://github.com/Hussamobeed/Heranportal/releases"
+    private const val RELEASES_LATEST_URL =
+        "https://github.com/Hussamobeed/Heranportal/releases/latest"
+    private const val GITHUB_ORIGIN = "https://github.com"
     private const val PREFS_NAME = "heranportal_update_prefs"
     private const val KEY_LAST_AUTO_CHECK = "last_auto_check_ms"
     private const val AUTO_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
@@ -55,10 +58,64 @@ object GitHubUpdateManager {
     }
 
     suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
-        try {
+        val currentVersion = normalizeVersion(BuildConfig.VERSION_NAME)
+        val webAttempt = runCatching { checkForUpdateViaWeb(currentVersion) }
+        if (webAttempt.isSuccess) {
+            return@withContext webAttempt.getOrThrow()
+        }
+        checkForUpdateViaApi(currentVersion)
+    }
+
+    private fun checkForUpdateViaWeb(currentVersion: String): UpdateCheckResult {
+        val conn = (URL(RELEASES_LATEST_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = false
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("User-Agent", "Heranportal-Android")
+        }
+        val tagName = try {
+            val code = conn.responseCode
+            when {
+                code in listOf(301, 302, 303, 307, 308) ->
+                    extractTagFromLocation(conn.getHeaderField("Location"))
+                code == 404 || code == 200 -> null
+                else -> throw IllegalStateException("خطأ من GitHub ($code)")
+            }
+        } finally {
+            conn.disconnect()
+        }
+
+        if (tagName.isNullOrBlank()) {
+            return UpdateCheckResult.UpToDate(currentVersion)
+        }
+        val remoteVersion = normalizeVersion(tagName)
+        if (!isNewerVersion(remoteVersion, currentVersion)) {
+            return UpdateCheckResult.UpToDate(currentVersion)
+        }
+
+        val apkUrl = runCatching {
+            val assetsHtml = fetchText("$RELEASES_HTML_URL/expanded_assets/$tagName")
+            extractApkDownloadUrlFromHtml(assetsHtml)
+        }.getOrNull() ?: "$RELEASES_HTML_URL/download/$tagName/app-release.apk"
+
+        return UpdateCheckResult.UpdateAvailable(
+            GitHubReleaseInfo(
+                tagName = tagName,
+                versionName = remoteVersion,
+                releaseName = tagName,
+                releaseNotes = "",
+                htmlUrl = "$RELEASES_HTML_URL/tag/$tagName",
+                apkDownloadUrl = apkUrl,
+                apkSizeBytes = 0L
+            )
+        )
+    }
+
+    private fun checkForUpdateViaApi(currentVersion: String): UpdateCheckResult {
+        return try {
             val jsonText = fetchJson(RELEASES_API_URL)
             val releases = JSONArray(jsonText)
-            val currentVersion = normalizeVersion(BuildConfig.VERSION_NAME)
             var bestRelease: GitHubReleaseInfo? = null
 
             for (i in 0 until releases.length()) {
@@ -103,6 +160,28 @@ object GitHubUpdateManager {
             }
         } catch (e: Exception) {
             UpdateCheckResult.Error(e.message ?: "تعذر التحقق من التحديثات")
+        }
+    }
+
+    internal fun extractTagFromLocation(location: String?): String? {
+        if (location.isNullOrBlank()) return null
+        val marker = "/releases/tag/"
+        val idx = location.indexOf(marker)
+        if (idx < 0) return null
+        return location.substring(idx + marker.length)
+            .substringBefore("?")
+            .substringBefore("#")
+            .trimEnd('/')
+            .takeIf { it.isNotBlank() }
+    }
+
+    internal fun extractApkDownloadUrlFromHtml(html: String): String? {
+        val regex = Regex("""href="([^"]+/releases/download/[^"]+\.apk)"""", RegexOption.IGNORE_CASE)
+        val raw = regex.find(html)?.groupValues?.getOrNull(1) ?: return null
+        return if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) {
+            raw
+        } else {
+            "$GITHUB_ORIGIN${if (raw.startsWith("/")) raw else "/$raw"}"
         }
     }
 
@@ -201,6 +280,26 @@ object GitHubUpdateManager {
             .map { part -> part.takeWhile { it.isDigit() }.toIntOrNull() ?: 0 }
     }
 
+    private fun fetchText(urlString: String): String {
+        val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("User-Agent", "Heranportal-Android")
+        }
+        try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                throw IllegalStateException("خطأ من GitHub ($code)")
+            }
+            return body
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun fetchJson(urlString: String): String {
         val connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -212,11 +311,15 @@ object GitHubUpdateManager {
         try {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) {
-                throw IllegalStateException("خطأ من GitHub ($code)")
+            stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.also { body ->
+                if (code == 403 || code == 429) {
+                    throw IllegalStateException("تم تجاوز حد طلبات GitHub مؤقتاً، حاول بعد قليل")
+                }
+                if (code !in 200..299) {
+                    throw IllegalStateException("خطأ من GitHub ($code)")
+                }
+                return body ?: ""
             }
-            return body
         } finally {
             connection.disconnect()
         }
