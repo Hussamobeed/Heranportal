@@ -71,6 +71,14 @@ private fun SabaPortalRoot(vm: PortalViewModel = viewModel()) {
     var showPermissionPrompt by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val previousCrash = remember {
+        val prefs = context.getSharedPreferences(SabaPortalApp.CRASH_PREFS, android.content.Context.MODE_PRIVATE)
+        val txt = prefs.getString(SabaPortalApp.KEY_LAST_CRASH, null)
+        if (!txt.isNullOrBlank()) prefs.edit().remove(SabaPortalApp.KEY_LAST_CRASH).apply()
+        txt
+    }
+    var crashTraceToShow by remember { mutableStateOf(previousCrash) }
+
     LaunchedEffect(statusMessage) {
         statusMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -388,6 +396,17 @@ private fun SabaPortalRoot(vm: PortalViewModel = viewModel()) {
             },
             dismissButton = {
                 TextButton(onClick = { showPermissionPrompt = false }) { Text("إلغاء") }
+            }
+        )
+    }
+
+    crashTraceToShow?.let { trace ->
+        AlertDialog(
+            onDismissRequest = { crashTraceToShow = null },
+            title = { Text("تفاصيل الإغلاق السابق") },
+            text = { Text(trace.take(1200), style = MaterialTheme.typography.bodySmall) },
+            confirmButton = {
+                TextButton(onClick = { crashTraceToShow = null }) { Text("إغلاق") }
             }
         )
     }
