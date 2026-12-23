@@ -40,7 +40,7 @@
             android:id="@+id/cardDistributorAuth"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="20dp"
             app:cardBackgroundColor="@color/m3_surface_card"
             app:cardCornerRadius="16dp"
             app:strokeColor="@color/m3_outline"
@@ -50,37 +50,21 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="دخول حساب الموزع"
+                    android:text="تسجيل دخول الموزع"
                     android:textColor="@color/m3_on_surface"
-                    android:textSize="16sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:hint="رابط API السحابي">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etDistEndpoint"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="textUri"
-                        android:singleLine="true"
-                        android:text="https://jvexyrhpqofmqqisigpr.supabase.co/functions/v1/api" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="14dp"
                     android:hint="معرّف الموزع (مثال: DIST-123456)">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -94,7 +78,7 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:hint="كلمة المرور">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -108,55 +92,10 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDistLogin"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="تسجيل الدخول" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:text="أو الربط الفوري عبر حزمة JSON من لوحة سابا"
-                    android:textColor="@color/m3_on_surface_variant"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:hint="لصق حزمة الربط JSON هنا">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etDistBundleJson"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minLines="2" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnDistPasteClipboard"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:text="لصق من الحافظة" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnDistPair"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="ربط فوري" />
-                </LinearLayout>
+                    android:layout_height="52dp"
+                    android:layout_marginTop="16dp"
+                    android:text="تسجيل الدخول"
+                    android:textSize="15sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

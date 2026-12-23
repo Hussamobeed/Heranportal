@@ -9,6 +9,10 @@
         android:icon="@drawable/ic_store"
         android:title="البقالات" />
     <item
+        android:id="@+id/nav_dist_movements"
+        android:icon="@drawable/ic_receipt"
+        android:title="الحركات" />
+    <item
         android:id="@+id/nav_dist_settings"
         android:icon="@drawable/ic_tools"
         android:title="الإعدادات" />

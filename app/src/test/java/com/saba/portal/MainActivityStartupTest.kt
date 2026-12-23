@@ -6,7 +6,6 @@ import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.textfield.TextInputEditText
 import com.saba.portal.data.local.GroceryShopEntity
 import com.saba.portal.data.local.SavedAccountEntity
 import kotlinx.coroutines.runBlocking
@@ -43,7 +42,7 @@ class MainActivityStartupTest {
     }
 
     @Test
-    fun mainActivityInflatesDistributorAccountingEntryWithoutCrashing() {
+    fun mainActivityInflatesDistributorAccountingEntryWithoutApiField() {
         val controller = Robolectric.buildActivity(MainActivity::class.java)
         val activity = controller.setup().visible().get()
         assertNotNull(activity)
@@ -52,13 +51,15 @@ class MainActivityStartupTest {
         val toolbar = activity.findViewById<MaterialToolbar>(R.id.mainToolbar)
         assertEquals("بوابة هران", toolbar.title.toString())
 
-        val endpoint = activity.findViewById<TextInputEditText>(R.id.etDistEndpoint)
-        assertTrue(endpoint.text.toString().contains("jvexyrhpqofmqqisigpr.supabase.co"))
+        assertNotNull(activity.findViewById<View>(R.id.etDistCode))
+        assertNotNull(activity.findViewById<View>(R.id.etDistPassword))
+        assertNotNull(activity.findViewById<View>(R.id.btnDistLogin))
 
         val decor = activity.window.decorView
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY)
-        decor.measure(widthSpec, heightSpec)
+        decor.measure(
+            View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY)
+        )
         decor.layout(0, 0, 1080, 2400)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertTrue(decor.measuredWidth > 0)
@@ -72,8 +73,7 @@ class MainActivityStartupTest {
         assertNotNull(activity)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
 
-        val fab = activity.findViewById<View>(R.id.fabAddMovement)
-        assertNotNull(fab)
+        assertNotNull(activity.findViewById<View>(R.id.fabAddMovement))
         val decor = activity.window.decorView
         decor.measure(
             View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
@@ -84,7 +84,7 @@ class MainActivityStartupTest {
     }
 
     @Test
-    fun loggedInMainActivityOpensAndSwitchesTabsWithoutCrashing() {
+    fun loggedInMainActivityShowsThreeButtonHomeAndDetailedMovementsTab() {
         val app = ApplicationProvider.getApplicationContext<SabaPortalApp>()
         val dao = app.database.portalDao()
         runBlocking {
@@ -125,12 +125,18 @@ class MainActivityStartupTest {
         }
 
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewDistHome).visibility)
-        val bottomNav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
-        assertEquals(View.VISIBLE, bottomNav.visibility)
+        assertNotNull(activity.findViewById<View>(R.id.btnQuickDebit))
+        assertNotNull(activity.findViewById<View>(R.id.btnQuickCredit))
+        assertNotNull(activity.findViewById<View>(R.id.btnQuickReturn))
 
+        val bottomNav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
         bottomNav.selectedItemId = R.id.nav_dist_shops
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewDistShops).visibility)
+
+        bottomNav.selectedItemId = R.id.nav_dist_movements
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewMovements).visibility)
 
         bottomNav.selectedItemId = R.id.nav_dist_settings
         Shadows.shadowOf(Looper.getMainLooper()).idle()

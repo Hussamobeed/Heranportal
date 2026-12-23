@@ -1,7 +1,6 @@
 package com.saba.portal
 
 import android.Manifest
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -29,6 +28,7 @@ import com.saba.portal.data.local.SavedAccountEntity
 import com.saba.portal.databinding.ActivityMainBinding
 import com.saba.portal.domain.MoneyFormat
 import com.saba.portal.export.PdfStatementExporter
+import com.saba.portal.network.SabaPortalClient
 import com.saba.portal.notify.ReceiptMessageFormatter
 import com.saba.portal.notify.ReceiptSender
 import com.saba.portal.ui.PortalDialogs
@@ -45,12 +45,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var vm: PortalViewModel
 
     private val savedAccountsAdapter = PortalListAdapter()
-    private val recentMovementsAdapter = PortalListAdapter()
     private val shopsAdapter = PortalListAdapter()
+    private val allMovementsAdapter = PortalListAdapter()
     private val outboxAdapter = PortalListAdapter()
 
     private var activeTab = R.id.nav_dist_home
     private var shopFilter = 0 // 0=all, 1=debt, 2=credit, 3=settled
+    private var movementFilter = "all" // all | payment | credit | return
     private var updateDialog: AlertDialog? = null
     private var pendingSms: Pair<String, String>? = null
 
@@ -116,13 +117,13 @@ class MainActivity : AppCompatActivity() {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = savedAccountsAdapter
         }
-        binding.viewDistHome.rvRecentMovements.apply {
-            layoutManager = LinearLayoutManager(this@MainActivity)
-            adapter = recentMovementsAdapter
-        }
         binding.viewDistShops.rvShopsSection.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             adapter = shopsAdapter
+        }
+        binding.viewMovements.rvAllMovements.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = allMovementsAdapter
         }
         binding.viewSettings.rvOutbox.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -134,25 +135,13 @@ class MainActivity : AppCompatActivity() {
         val entry = binding.viewEntry
         entry.btnDistLogin.setOnClickListener {
             vm.loginDistributor(
-                entry.etDistEndpoint.text.toString().trim(),
+                SabaPortalClient.DEFAULT_API_ENDPOINT,
                 entry.etDistCode.text.toString().trim(),
                 entry.etDistPassword.text.toString()
             )
         }
-        entry.btnDistPasteClipboard.setOnClickListener {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = cm.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-            if (clip.isNotBlank()) {
-                entry.etDistBundleJson.setText(clip)
-            } else {
-                Toast.makeText(this, "الحافظة فارغة", Toast.LENGTH_SHORT).show()
-            }
-        }
-        entry.btnDistPair.setOnClickListener {
-            vm.pairDistributor(entry.etDistBundleJson.text.toString().trim())
-        }
 
-        // Home: exactly 3 accounting actions
+        // Home: ONLY the 3 accounting action buttons
         binding.viewDistHome.btnQuickDebit.setOnClickListener {
             openAccountingDialog("payment")
         }
@@ -175,6 +164,17 @@ class MainActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) = renderShops()
+        })
+
+        // Detailed Movements screen
+        binding.viewMovements.btnMovFilterAll.setOnClickListener { movementFilter = "all"; renderMovements() }
+        binding.viewMovements.btnMovFilterDebit.setOnClickListener { movementFilter = "payment"; renderMovements() }
+        binding.viewMovements.btnMovFilterCredit.setOnClickListener { movementFilter = "credit"; renderMovements() }
+        binding.viewMovements.btnMovFilterReturn.setOnClickListener { movementFilter = "return"; renderMovements() }
+        binding.viewMovements.etMovementSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = renderMovements()
         })
 
         // Settings screen
@@ -258,9 +258,9 @@ class MainActivity : AppCompatActivity() {
                 }
                 launch { vm.savedAccounts.collect { renderEntryAccounts(it) } }
                 launch { vm.activeAccount.collect { renderCurrentScreen() } }
-                launch { vm.amountsHidden.collect { renderHome(); renderShops() } }
-                launch { vm.shops.collect { renderHome(); renderShops() } }
-                launch { vm.movements.collect { renderHome() } }
+                launch { vm.amountsHidden.collect { renderShops(); renderMovements() } }
+                launch { vm.shops.collect { renderShops(); renderMovements() } }
+                launch { vm.movements.collect { renderMovements() } }
                 launch {
                     vm.outbox.collect { list ->
                         binding.tvSyncBanner.visibility = if (list.isNotEmpty()) View.VISIBLE else View.GONE
@@ -290,6 +290,7 @@ class MainActivity : AppCompatActivity() {
         binding.viewEntry.root.visibility = View.GONE
         binding.viewDistHome.root.visibility = View.GONE
         binding.viewDistShops.root.visibility = View.GONE
+        binding.viewMovements.root.visibility = View.GONE
         binding.viewSettings.root.visibility = View.GONE
 
         if (acc == null) {
@@ -308,11 +309,14 @@ class MainActivity : AppCompatActivity() {
         when (activeTab) {
             R.id.nav_dist_home -> {
                 binding.viewDistHome.root.visibility = View.VISIBLE
-                renderHome()
             }
             R.id.nav_dist_shops -> {
                 binding.viewDistShops.root.visibility = View.VISIBLE
                 renderShops()
+            }
+            R.id.nav_dist_movements -> {
+                binding.viewMovements.root.visibility = View.VISIBLE
+                renderMovements()
             }
             else -> {
                 binding.viewSettings.root.visibility = View.VISIBLE
@@ -334,55 +338,6 @@ class MainActivity : AppCompatActivity() {
                     secondaryLabel = "حذف",
                     onPrimary = { vm.activateSavedAccount(acc) },
                     onSecondary = { vm.removeSavedAccount(acc.accountKey) }
-                )
-            }
-        )
-    }
-
-    private fun renderHome() {
-        val acc = vm.activeAccount.value ?: return
-        val cur = acc.currency
-        val shops = vm.shops.value
-        val receivable = shops.filter { it.balanceMinor > 0L }.sumOf { it.balanceMinor }
-        val payable = shops.filter { it.balanceMinor < 0L }.sumOf { abs(it.balanceMinor) }
-        val net = receivable - payable
-
-        binding.viewDistHome.tvDistGreeting.text = "مرحباً ${acc.displayName}"
-        binding.viewDistHome.tvDistNetBalance.text = when {
-            net > 0L -> "صافي لكم: ${formatAmount(net, cur)}"
-            net < 0L -> "صافي عليكم: ${formatAmount(abs(net), cur)}"
-            else -> formatAmount(0L, cur)
-        }
-        binding.viewDistHome.tvDistShopsCount.text = "إجمالي البقالات: ${shops.size}"
-        binding.viewDistHome.tvTotalReceivable.text = formatAmount(receivable, cur)
-        binding.viewDistHome.tvTotalPayable.text = formatAmount(payable, cur)
-
-        val moves = vm.movements.value.take(15)
-        if (moves.isEmpty()) {
-            recentMovementsAdapter.submitList(
-                listOf(
-                    PortalRowUi(
-                        id = "empty_recent",
-                        title = "لا توجد حركات مالية بعد",
-                        subtitle = "استخدم الأزرار أعلاه لتسجيل قيد مالي عليه أو له أو مرتجع كروت"
-                    )
-                )
-            )
-            return
-        }
-        recentMovementsAdapter.submitList(
-            moves.map { m ->
-                val isDebit = m.kind == "payment" || m.kind == "delivery"
-                val shopName = m.groceryName.ifBlank { shops.firstOrNull { it.id == m.groceryId }?.name.orEmpty() }
-                val dateShort = m.occurredAt.take(16).replace("T", " ")
-                PortalRowUi(
-                    id = m.id,
-                    title = if (shopName.isNotBlank()) "${PortalDialogs.accountingKindLabel(m.kind)} · $shopName" else PortalDialogs.accountingKindLabel(m.kind),
-                    subtitle = listOfNotNull(m.note.takeIf { it.isNotBlank() }, dateShort).joinToString(" · "),
-                    badge = if (m.syncState == "synced") "متزامن" else "معلق",
-                    trailing = "${if (isDebit) "+" else "-"} ${formatAmount(m.amountMinor, cur)}",
-                    trailingColorRes = if (isDebit) R.color.m3_error else R.color.m3_secondary,
-                    onCardClick = m.groceryId?.let { id -> { openShopDetail(id) } }
                 )
             }
         )
@@ -439,6 +394,73 @@ class MainActivity : AppCompatActivity() {
                     trailing = balText,
                     trailingColorRes = balColor,
                     onCardClick = { openShopDetail(shop.id) }
+                )
+            }
+        )
+    }
+
+    private fun renderMovements() {
+        val acc = vm.activeAccount.value ?: return
+        val cur = acc.currency
+        val shops = vm.shops.value
+        val receivable = shops.filter { it.balanceMinor > 0L }.sumOf { it.balanceMinor }
+        val payable = shops.filter { it.balanceMinor < 0L }.sumOf { abs(it.balanceMinor) }
+        binding.viewMovements.tvMovTotalReceivable.text = formatAmount(receivable, cur)
+        binding.viewMovements.tvMovTotalPayable.text = formatAmount(payable, cur)
+
+        val q = binding.viewMovements.etMovementSearch.text.toString().trim().lowercase()
+        val shopMap = shops.associateBy { it.id }
+        val filtered = vm.movements.value
+            .filter { m ->
+                when (movementFilter) {
+                    "payment" -> m.kind == "payment" || m.kind == "delivery"
+                    "credit" -> m.kind == "credit"
+                    "return" -> m.kind == "return"
+                    else -> true
+                }
+            }
+            .filter { m ->
+                val shopName = m.groceryName.ifBlank { shopMap[m.groceryId]?.name.orEmpty() }
+                q.isBlank() ||
+                    shopName.lowercase().contains(q) ||
+                    m.note.lowercase().contains(q)
+            }
+
+        if (filtered.isEmpty()) {
+            allMovementsAdapter.submitList(
+                listOf(
+                    PortalRowUi(
+                        id = "empty_movements",
+                        title = "لا توجد حركات مطابقة",
+                        subtitle = "سجّل قيد مالي عليه أو له أو مرتجع كروت من صفحة حسابي"
+                    )
+                )
+            )
+            return
+        }
+
+        allMovementsAdapter.submitList(
+            filtered.map { m ->
+                val isDebit = m.kind == "payment" || m.kind == "delivery"
+                val shopName = m.groceryName.ifBlank { shopMap[m.groceryId]?.name.orEmpty() }
+                val dateShort = m.occurredAt.take(16).replace("T", " ")
+                val afterText = when {
+                    m.balanceAfterMinor > 0L -> "عليه ${formatAmount(m.balanceAfterMinor, cur)}"
+                    m.balanceAfterMinor < 0L -> "له ${formatAmount(abs(m.balanceAfterMinor), cur)}"
+                    else -> "مصفّى"
+                }
+                val subtitle = listOfNotNull(
+                    m.note.takeIf { it.isNotBlank() },
+                    "$dateShort · بعد الحركة: $afterText"
+                ).joinToString("\n")
+                PortalRowUi(
+                    id = m.id,
+                    title = if (shopName.isNotBlank()) "${PortalDialogs.accountingKindLabel(m.kind)} · $shopName" else PortalDialogs.accountingKindLabel(m.kind),
+                    subtitle = subtitle,
+                    badge = if (m.syncState == "synced") "متزامن" else "معلق",
+                    trailing = "${if (isDebit) "+" else "-"} ${formatAmount(m.amountMinor, cur)}",
+                    trailingColorRes = if (isDebit) R.color.m3_error else R.color.m3_secondary,
+                    onCardClick = m.groceryId?.let { id -> { openShopDetail(id) } }
                 )
             }
         )

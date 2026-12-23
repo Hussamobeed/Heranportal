@@ -12,6 +12,10 @@ class SabaApiException(message: String, val statusCode: Int = 400) : Exception(m
  */
 class SabaPortalClient {
 
+    companion object {
+        const val DEFAULT_API_ENDPOINT = "https://jvexyrhpqofmqqisigpr.supabase.co/functions/v1/api"
+    }
+
     fun normalizeBaseEndpoint(rawEndpoint: String): String {
         val cleaned = rawEndpoint.trim().trimEnd('/')
         val url = runCatching { URL(cleaned) }.getOrNull()

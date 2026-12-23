@@ -65,6 +65,13 @@
                 android:visibility="gone" />
 
             <include
+                android:id="@+id/viewMovements"
+                layout="@layout/layout_movements"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <include
                 android:id="@+id/viewSettings"
                 layout="@layout/layout_settings"
                 android:layout_width="match_parent"
