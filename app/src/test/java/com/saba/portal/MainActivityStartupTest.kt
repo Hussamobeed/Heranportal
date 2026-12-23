@@ -3,8 +3,13 @@ package com.saba.portal
 import android.content.Intent
 import android.os.Looper
 import android.view.View
+import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.android.material.textfield.TextInputEditText
+import com.saba.portal.data.local.GroceryShopEntity
+import com.saba.portal.data.local.SavedAccountEntity
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -58,5 +63,59 @@ class MainActivityStartupTest {
         )
         decor.layout(0, 0, 1080, 2400)
         assertTrue(decor.measuredWidth > 0)
+    }
+
+    @Test
+    fun loggedInMainActivityOpensAndSwitchesTabsWithoutCrashing() {
+        val app = ApplicationProvider.getApplicationContext<SabaPortalApp>()
+        val dao = app.database.portalDao()
+        runBlocking {
+            dao.deactivateAllAccounts()
+            dao.upsertAccount(
+                SavedAccountEntity(
+                    accountKey = "distributor:d1",
+                    role = "distributor",
+                    endpoint = "https://jvexyrhpqofmqqisigpr.supabase.co/functions/v1/api",
+                    accountId = "d1",
+                    accountCode = "DIST-100001",
+                    displayName = "أحمد الموزع",
+                    networkName = "شبكة هران",
+                    currency = "ر.ي",
+                    isActive = true
+                )
+            )
+            dao.upsertShop(
+                GroceryShopEntity(
+                    id = "s1",
+                    accountKey = "distributor:d1",
+                    name = "بقالة النور",
+                    phone = "771234567",
+                    balanceMinor = 50000L,
+                    notifyChannel = "whatsapp"
+                )
+            )
+        }
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java)
+        val activity = controller.setup().visible().get()
+        val deadline = System.currentTimeMillis() + 3000L
+        while (activity.findViewById<View>(R.id.viewDistHome).visibility != View.VISIBLE &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(25)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewDistHome).visibility)
+        val bottomNav = activity.findViewById<BottomNavigationView>(R.id.bottomNav)
+        assertEquals(View.VISIBLE, bottomNav.visibility)
+
+        bottomNav.selectedItemId = R.id.nav_dist_shops
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewDistShops).visibility)
+
+        bottomNav.selectedItemId = R.id.nav_dist_settings
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.viewSettings).visibility)
     }
 }

@@ -185,8 +185,10 @@ class MainActivity : AppCompatActivity() {
         binding.viewSettings.btnSwitchAccount.setOnClickListener { vm.logout() }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
-            activeTab = item.itemId
-            renderCurrentScreen()
+            if (activeTab != item.itemId) {
+                activeTab = item.itemId
+                renderCurrentScreen()
+            }
             true
         }
     }
@@ -299,7 +301,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.bottomNav.visibility = View.VISIBLE
-        binding.bottomNav.selectedItemId = activeTab
+        if (binding.bottomNav.selectedItemId != activeTab) {
+            binding.bottomNav.selectedItemId = activeTab
+        }
         binding.mainToolbar.title = "بوابة هران · ${acc.displayName}"
         when (activeTab) {
             R.id.nav_dist_home -> {

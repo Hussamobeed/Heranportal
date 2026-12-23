@@ -1,5 +1,6 @@
 package com.saba.portal.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -108,6 +109,7 @@ data class GroceryShopEntity(
     val collectionDueDate: String? = null,
     val collectionNote: String = "",
     val notes: String = "",
+    @ColumnInfo(defaultValue = "none")
     val notifyChannel: String = "none", // "none" | "sms" | "whatsapp"
     val syncState: String = "synced"
 )
