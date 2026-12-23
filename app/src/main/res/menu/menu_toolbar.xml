@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_toggle_amounts"
+        android:icon="@drawable/ic_visibility"
+        android:title="إخفاء المبالغ"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_sync_now"
+        android:icon="@drawable/ic_sync"
+        android:title="مزامنة"
+        app:showAsAction="ifRoom" />
+</menu>

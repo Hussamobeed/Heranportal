@@ -1,6 +1,7 @@
 -keepattributes SourceFile,LineNumberTable
 -keep class com.saba.portal.SabaPortalApp { *; }
 -keep class com.saba.portal.MainActivity { *; }
+-keep class com.saba.portal.ui.** { *; }
 -keep class com.saba.portal.data.local.** { *; }
 -keep class com.saba.portal.domain.** { *; }
 -keep class com.saba.portal.mikrotik.** { *; }
@@ -8,3 +9,5 @@
 -keep class com.saba.portal.update.** { *; }
 -keep class * extends androidx.work.Worker { *; }
 -keep class * extends androidx.work.CoroutineWorker { *; }
+-keep class * extends androidx.lifecycle.ViewModel { *; }
+-keep class * extends androidx.lifecycle.AndroidViewModel { *; }
