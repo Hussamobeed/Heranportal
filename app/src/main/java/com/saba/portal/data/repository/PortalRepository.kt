@@ -7,6 +7,8 @@ import com.saba.portal.network.SabaPortalClient
 import com.saba.portal.security.SecureStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -21,6 +23,7 @@ class PortalRepository(
     private val secureStore: SecureStore,
     private val api: SabaPortalClient
 ) {
+    private val syncMutex = Mutex()
     fun observeSavedAccounts(): Flow<List<SavedAccountEntity>> = dao.observeSavedAccounts()
     fun observeActiveAccount(): Flow<SavedAccountEntity?> = dao.observeActiveAccount()
     fun observeDistributorSummary(key: String) = dao.observeDistributorSummary(key)
@@ -137,22 +140,24 @@ class PortalRepository(
     }
 
     suspend fun syncActiveAccount(): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val active = dao.getActiveAccount() ?: error("لا يوجد حساب نشط")
-            val token = secureStore.getSecret(tokenKey(active.accountKey))
-                ?: error("انتهت جلسة الحساب. سجّل الدخول مجدداً.")
+        syncMutex.withLock {
+            runCatching {
+                val active = dao.getActiveAccount() ?: error("لا يوجد حساب نشط")
+                val token = secureStore.getSecret(tokenKey(active.accountKey))
+                    ?: error("انتهت جلسة الحساب. سجّل الدخول مجدداً.")
 
-            if (active.role == PortalRole.DISTRIBUTOR.wire) {
-                flushDistributorOutbox(active, token)
-                val snap = api.distributorSnapshot(active.endpoint, secureStore.installationId, token)
-                applyDistributorSnapshot(active, snap)
-            } else {
-                flushGroceryOutbox(active, token)
-                val snap = api.grocerySnapshot(active.endpoint, secureStore.installationId, token)
-                applyGrocerySnapshot(active, snap)
+                if (active.role == PortalRole.DISTRIBUTOR.wire) {
+                    flushDistributorOutbox(active, token)
+                    val snap = api.distributorSnapshot(active.endpoint, secureStore.installationId, token)
+                    applyDistributorSnapshot(active, snap)
+                } else {
+                    flushGroceryOutbox(active, token)
+                    val snap = api.grocerySnapshot(active.endpoint, secureStore.installationId, token)
+                    applyGrocerySnapshot(active, snap)
+                }
+                dao.upsertAccount(active.copy(lastSyncAt = System.currentTimeMillis()))
+                "تمت المزامنة بنجاح"
             }
-            dao.upsertAccount(active.copy(lastSyncAt = System.currentTimeMillis()))
-            "تمت المزامنة بنجاح"
         }
     }
 
@@ -302,9 +307,8 @@ class PortalRepository(
             dao.upsertVouchers(list)
         }
 
-        snap.optJSONArray("shops")?.let { arr ->
-            dao.clearSyncedShops(key)
-            val list = List(arr.length()) { i ->
+        val syncedShops = snap.optJSONArray("shops")?.let { arr ->
+            List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
                 GroceryShopEntity(
                     id = o.getString("id"),
@@ -323,7 +327,6 @@ class PortalRepository(
                     syncState = "synced"
                 )
             }
-            dao.upsertShops(list)
         }
 
         snap.optJSONArray("prices")?.let { arr ->
@@ -344,9 +347,8 @@ class PortalRepository(
             dao.insertPrices(list)
         }
 
-        snap.optJSONArray("movements")?.let { arr ->
-            dao.clearSyncedMovements(key)
-            val list = List(arr.length()) { i ->
+        val syncedMovements = snap.optJSONArray("movements")?.let { arr ->
+            List(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
                 LedgerMovementEntity(
                     id = o.getString("id"),
@@ -364,8 +366,13 @@ class PortalRepository(
                     syncState = "synced"
                 )
             }
-            dao.upsertMovements(list)
         }
+
+        dao.replaceSyncedShopsAndMovements(
+            accountKey = key,
+            shops = syncedShops,
+            movements = syncedMovements
+        )
 
         snap.optJSONArray("orders")?.let { arr ->
             dao.clearSyncedOrders(key)
@@ -680,9 +687,10 @@ class PortalRepository(
         lines: List<InvoiceLine>,
         note: String
     ): LedgerMovementEntity = withContext(Dispatchers.IO) {
+        val latestShop = dao.getShop(accountKey, shop.id) ?: shop
         val opId = UUID.randomUUID().toString()
         val totalMinor = lines.sumOf { it.totalMinor }
-        val newBalance = shop.balanceMinor + totalMinor
+        val newBalance = latestShop.balanceMinor + totalMinor
         val nowIso = Instant.now().toString()
 
         val allocatedVoucherIds = mutableListOf<String>()
@@ -699,8 +707,8 @@ class PortalRepository(
         val movement = LedgerMovementEntity(
             id = opId,
             accountKey = accountKey,
-            groceryId = shop.id,
-            groceryName = shop.name,
+            groceryId = latestShop.id,
+            groceryName = latestShop.name,
             kind = "delivery",
             amountMinor = totalMinor,
             balanceAfterMinor = newBalance,
@@ -711,7 +719,7 @@ class PortalRepository(
             syncState = "pending"
         )
         val payload = JSONObject()
-            .put("shopId", shop.id)
+            .put("shopId", latestShop.id)
             .put("amountMinor", totalMinor)
             .put("note", note.trim())
             .put("occurredAt", nowIso)
@@ -719,7 +727,7 @@ class PortalRepository(
             .put("voucherIds", JSONArray(allocatedVoucherIds))
 
         dao.recordOfflineShopMovement(
-            shop = shop.copy(balanceMinor = newBalance, syncState = "pending"),
+            shop = latestShop.copy(balanceMinor = newBalance, syncState = "pending"),
             movement = movement,
             deliveredVoucherIds = allocatedVoucherIds,
             outboxOp = OutboxOpEntity(
@@ -740,20 +748,21 @@ class PortalRepository(
         amountMinor: Long,
         note: String
     ): LedgerMovementEntity = withContext(Dispatchers.IO) {
+        val latestShop = dao.getShop(accountKey, shop.id) ?: shop
         val opId = UUID.randomUUID().toString()
         val delta = when (kind) {
             "credit", "return" -> -amountMinor
-            "settlement" -> -shop.balanceMinor
+            "settlement" -> -latestShop.balanceMinor
             else -> amountMinor
         }
-        val effectiveAmount = if (kind == "settlement") kotlin.math.abs(shop.balanceMinor) else amountMinor
-        val newBalance = shop.balanceMinor + delta
+        val effectiveAmount = if (kind == "settlement") kotlin.math.abs(latestShop.balanceMinor) else amountMinor
+        val newBalance = latestShop.balanceMinor + delta
         val nowIso = Instant.now().toString()
         val movement = LedgerMovementEntity(
             id = opId,
             accountKey = accountKey,
-            groceryId = shop.id,
-            groceryName = shop.name,
+            groceryId = latestShop.id,
+            groceryName = latestShop.name,
             kind = kind,
             amountMinor = effectiveAmount,
             balanceAfterMinor = newBalance,
@@ -763,7 +772,7 @@ class PortalRepository(
             syncState = "pending"
         )
         dao.recordOfflineShopMovement(
-            shop = shop.copy(balanceMinor = newBalance, syncState = "pending"),
+            shop = latestShop.copy(balanceMinor = newBalance, syncState = "pending"),
             movement = movement,
             deliveredVoucherIds = emptyList(),
             outboxOp = OutboxOpEntity(
@@ -771,7 +780,7 @@ class PortalRepository(
                 accountKey = accountKey,
                 action = "shop.movement",
                 payloadJson = JSONObject()
-                    .put("shopId", shop.id)
+                    .put("shopId", latestShop.id)
                     .put("kind", kind)
                     .put("amountMinor", effectiveAmount)
                     .put("deltaMinor", delta)

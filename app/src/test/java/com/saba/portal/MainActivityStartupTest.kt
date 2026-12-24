@@ -159,4 +159,76 @@ class MainActivityStartupTest {
         assertNotNull(confirmView.findViewById<View>(R.id.confirmHeaderBanner))
         assertNotNull(confirmView.findViewById<View>(R.id.tvConfirmBalanceChange))
     }
+
+    @Test
+    fun shopDetailActivityIsolatesEachShopAndItsTotals() {
+        val app = ApplicationProvider.getApplicationContext<SabaPortalApp>()
+        val dao = app.database.portalDao()
+        runBlocking {
+            dao.deactivateAllAccounts()
+            dao.upsertAccount(
+                SavedAccountEntity(
+                    accountKey = "distributor:d1",
+                    role = "distributor",
+                    endpoint = "https://jvexyrhpqofmqqisigpr.supabase.co/functions/v1/api",
+                    accountId = "d1",
+                    accountCode = "DIST-100001",
+                    displayName = "أحمد الموزع",
+                    networkName = "شبكة هران",
+                    currency = "ر.ي",
+                    isActive = true
+                )
+            )
+            dao.upsertShops(
+                listOf(
+                    GroceryShopEntity(id = "shop-a", accountKey = "distributor:d1", name = "الل", phone = "771234885", balanceMinor = 800_000L),
+                    GroceryShopEntity(id = "shop-b", accountKey = "distributor:d1", name = "فففف", phone = "771234885", balanceMinor = 58_800L)
+                )
+            )
+            dao.upsertMovements(
+                listOf(
+                    com.saba.portal.data.local.LedgerMovementEntity(
+                        id = "m-a", accountKey = "distributor:d1", groceryId = "shop-a", groceryName = "الل",
+                        kind = "payment", amountMinor = 800_000L, balanceAfterMinor = 800_000L, note = "تىا",
+                        occurredAt = "2026-12-24T21:26:16Z", operationId = "op-a"
+                    ),
+                    com.saba.portal.data.local.LedgerMovementEntity(
+                        id = "m-b", accountKey = "distributor:d1", groceryId = "shop-b", groceryName = "فففف",
+                        kind = "payment", amountMinor = 58_800L, balanceAfterMinor = 58_800L, note = "اااا",
+                        occurredAt = "2026-12-24T21:26:05Z", operationId = "op-b"
+                    )
+                )
+            )
+        }
+
+        val actA = Robolectric.buildActivity(
+            ShopDetailActivity::class.java,
+            Intent().putExtra(ShopDetailActivity.EXTRA_SHOP_ID, "shop-a")
+        ).setup().visible().get()
+        val deadlineA = System.currentTimeMillis() + 3000L
+        while (actA.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains(": 0") &&
+            System.currentTimeMillis() < deadlineA
+        ) {
+            Thread.sleep(25)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertEquals("الل", actA.findViewById<MaterialToolbar>(R.id.shopToolbar).title.toString())
+        assertTrue(actA.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains("8,000"))
+        assertTrue(!actA.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains("588"))
+
+        val actB = Robolectric.buildActivity(
+            ShopDetailActivity::class.java,
+            Intent().putExtra(ShopDetailActivity.EXTRA_SHOP_ID, "shop-b")
+        ).setup().visible().get()
+        val deadlineB = System.currentTimeMillis() + 3000L
+        while (actB.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains(": 0") &&
+            System.currentTimeMillis() < deadlineB
+        ) {
+            Thread.sleep(25)
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+        }
+        assertEquals("فففف", actB.findViewById<MaterialToolbar>(R.id.shopToolbar).title.toString())
+        assertTrue(actB.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains("588"))
+        assertTrue(!actB.findViewById<android.widget.TextView>(R.id.tvShopTotalDebit).text.toString().contains("8,000"))
+    }
 }

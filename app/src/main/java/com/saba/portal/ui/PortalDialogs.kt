@@ -165,17 +165,30 @@ object PortalDialogs {
             binding.tvSelectedShopLabel.visibility = View.VISIBLE
             binding.tvSelectedShopLabel.text = "البقالة: ${preselectedShop.name}"
         } else {
-            val labels = shops.map { shop ->
+            data class ShopPickerItem(val shop: GroceryShopEntity, val label: String) {
+                override fun toString(): String = label
+            }
+            val baseLabels = shops.map { shop ->
                 if (shop.phone.isNotBlank()) "${shop.name} (${shop.phone})" else shop.name
             }
-            val labelToShop = labels.zip(shops).toMap()
-            val adapter = ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, labels)
+            val dupCounts = baseLabels.groupingBy { it }.eachCount()
+            val items = shops.mapIndexed { idx, shop ->
+                val base = baseLabels[idx]
+                val uniqueLabel = if ((dupCounts[base] ?: 0) > 1) {
+                    val suffix = shop.accountCode.ifBlank { shop.id.take(6) }
+                    "$base · $suffix"
+                } else {
+                    base
+                }
+                ShopPickerItem(shop, uniqueLabel)
+            }
+            val adapter = ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, items)
             binding.actvShopPicker.setAdapter(adapter)
             binding.actvShopPicker.setText("", false) // Starts EMPTY — user must choose
 
             binding.actvShopPicker.setOnItemClickListener { _, _, position, _ ->
-                val pickedLabel = adapter.getItem(position)
-                selectedShop = labelToShop[pickedLabel]
+                val picked = adapter.getItem(position)
+                selectedShop = picked?.shop
                 binding.tilShopPicker.error = null
             }
             binding.actvShopPicker.setOnClickListener {
@@ -189,7 +202,12 @@ object PortalDialogs {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
                 override fun afterTextChanged(s: Editable?) {
                     val txt = s?.toString()?.trim().orEmpty()
-                    selectedShop = labelToShop[txt]
+                    if (selectedShop != null && items.firstOrNull { it.shop.id == selectedShop?.id }?.label == txt) {
+                        binding.tilShopPicker.error = null
+                        return
+                    }
+                    val exactMatches = items.filter { it.label == txt }
+                    selectedShop = if (exactMatches.size == 1) exactMatches[0].shop else null
                     if (selectedShop != null) {
                         binding.tilShopPicker.error = null
                     }

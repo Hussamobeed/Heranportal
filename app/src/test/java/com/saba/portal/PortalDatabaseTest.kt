@@ -115,4 +115,90 @@ class PortalDatabaseTest {
         dao.upsertShop(loaded.copy(notifyChannel = "sms"))
         assertEquals("sms", dao.getShop(accKey, "s-notify")!!.notifyChannel)
     }
+
+    @Test
+    fun snapshotReplacesPendingMovementWithSameOperationIdAndSeparatesShops() = runTest {
+        val accKey = "distributor:d1"
+        val shopA = GroceryShopEntity(id = "shop-a", accountKey = accKey, name = "الل", phone = "771234885", balanceMinor = 800_000L, syncState = "pending")
+        val shopB = GroceryShopEntity(id = "shop-b", accountKey = accKey, name = "فففف", phone = "771234885", balanceMinor = 58_800L, syncState = "pending")
+        dao.upsertShops(listOf(shopA, shopB))
+
+        // Local pending rows created with id = opId
+        dao.upsertMovements(
+            listOf(
+                LedgerMovementEntity(
+                    id = "op-a-1",
+                    accountKey = accKey,
+                    groceryId = "shop-a",
+                    groceryName = "الل",
+                    kind = "payment",
+                    amountMinor = 800_000L,
+                    balanceAfterMinor = 800_000L,
+                    note = "تىا",
+                    occurredAt = "2026-12-24T21:26:16Z",
+                    operationId = "op-a-1",
+                    syncState = "pending"
+                ),
+                LedgerMovementEntity(
+                    id = "op-b-1",
+                    accountKey = accKey,
+                    groceryId = "shop-b",
+                    groceryName = "فففف",
+                    kind = "payment",
+                    amountMinor = 58_800L,
+                    balanceAfterMinor = 58_800L,
+                    note = "اااا",
+                    occurredAt = "2026-12-24T21:26:05Z",
+                    operationId = "op-b-1",
+                    syncState = "pending"
+                )
+            )
+        )
+
+        // Server snapshot returns DIFFERENT primary keys (legacy Postgres gen_random_uuid) with SAME operationId
+        dao.replaceSyncedShopsAndMovements(
+            accountKey = accKey,
+            shops = listOf(shopA.copy(syncState = "synced"), shopB.copy(syncState = "synced")),
+            movements = listOf(
+                LedgerMovementEntity(
+                    id = "server-uuid-a",
+                    accountKey = accKey,
+                    groceryId = "shop-a",
+                    groceryName = "الل",
+                    kind = "payment",
+                    amountMinor = 800_000L,
+                    balanceAfterMinor = 800_000L,
+                    note = "تىا",
+                    occurredAt = "2026-12-24T21:26:16Z",
+                    operationId = "op-a-1",
+                    syncState = "synced"
+                ),
+                LedgerMovementEntity(
+                    id = "server-uuid-b",
+                    accountKey = accKey,
+                    groceryId = "shop-b",
+                    groceryName = "فففف",
+                    kind = "payment",
+                    amountMinor = 58_800L,
+                    balanceAfterMinor = 58_800L,
+                    note = "اااا",
+                    occurredAt = "2026-12-24T21:26:05Z",
+                    operationId = "op-b-1",
+                    syncState = "synced"
+                )
+            )
+        )
+
+        val movesA = dao.observeShopMovements(accKey, "shop-a").first()
+        val movesB = dao.observeShopMovements(accKey, "shop-b").first()
+        assertEquals(1, movesA.size)
+        assertEquals("server-uuid-a", movesA[0].id)
+        assertEquals(800_000L, movesA[0].amountMinor)
+        assertEquals("synced", movesA[0].syncState)
+
+        assertEquals(1, movesB.size)
+        assertEquals("server-uuid-b", movesB[0].id)
+        assertEquals(58_800L, movesB[0].amountMinor)
+        assertEquals("synced", movesB[0].syncState)
+    }
 }

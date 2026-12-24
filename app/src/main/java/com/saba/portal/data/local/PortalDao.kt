@@ -115,6 +115,33 @@ interface PortalDao {
     @Query("DELETE FROM ledger_movements WHERE accountKey = :accountKey AND syncState = 'synced'")
     suspend fun clearSyncedMovements(accountKey: String)
 
+    @Query("DELETE FROM ledger_movements WHERE accountKey = :accountKey AND operationId IN (:operationIds)")
+    suspend fun deleteMovementsByOperationIds(accountKey: String, operationIds: List<String>)
+
+    @Transaction
+    suspend fun replaceSyncedShopsAndMovements(
+        accountKey: String,
+        shops: List<GroceryShopEntity>?,
+        movements: List<LedgerMovementEntity>?
+    ) {
+        if (shops != null) {
+            clearSyncedShops(accountKey)
+            upsertShops(shops)
+        }
+        if (movements != null) {
+            clearSyncedMovements(accountKey)
+            val opIds = movements.map { it.operationId }.filter { it.isNotBlank() }.distinct()
+            if (opIds.isNotEmpty()) {
+                // Remove any local 'pending' copy whose server record has the same operationId
+                // (even when older server rows had a Postgres-generated id != operationId).
+                opIds.chunked(500).forEach { chunk ->
+                    deleteMovementsByOperationIds(accountKey, chunk)
+                }
+            }
+            upsertMovements(movements)
+        }
+    }
+
     @Query("SELECT * FROM grocery_orders WHERE accountKey = :accountKey ORDER BY createdAt DESC")
     fun observeOrders(accountKey: String): Flow<List<GroceryOrderEntity>>
 

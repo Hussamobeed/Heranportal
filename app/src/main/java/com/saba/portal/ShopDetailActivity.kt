@@ -169,7 +169,9 @@ class ShopDetailActivity : AppCompatActivity() {
                 launch {
                     vm.observeShopMovements(shopId).collect { list ->
                         currentMovements = list
-                        renderTransactions(list)
+                            .filter { it.groceryId == shopId }
+                            .distinctBy { it.operationId }
+                        renderTransactions(currentMovements)
                         currentShop?.let { renderShopHeader(it) }
                     }
                 }
@@ -216,7 +218,8 @@ class ShopDetailActivity : AppCompatActivity() {
     private fun renderTransactions(list: List<LedgerMovementEntity>) {
         val shop = currentShop
         val cur = shop?.currency ?: "ر.ي"
-        if (list.isEmpty()) {
+        val shopMoves = list.filter { it.groceryId == shopId }.distinctBy { it.operationId }
+        if (shopMoves.isEmpty()) {
             transactionsAdapter.submitList(
                 listOf(
                     PortalRowUi(
@@ -229,7 +232,7 @@ class ShopDetailActivity : AppCompatActivity() {
             return
         }
         transactionsAdapter.submitList(
-            list.map { m ->
+            shopMoves.map { m ->
                 val isDebit = m.kind == "payment" || m.kind == "delivery"
                 val afterText = when {
                     m.balanceAfterMinor > 0L -> "عليه ${MoneyFormat.formatMinor(m.balanceAfterMinor, cur)}"

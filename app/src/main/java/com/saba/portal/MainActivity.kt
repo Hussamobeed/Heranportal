@@ -431,6 +431,7 @@ class MainActivity : AppCompatActivity() {
         val q = binding.viewMovements.etMovementSearch.text.toString().trim().lowercase()
         val shopMap = shops.associateBy { it.id }
         val filtered = vm.movements.value
+            .distinctBy { it.operationId }
             .filter { m ->
                 when (movementFilter) {
                     "payment" -> m.kind == "payment" || m.kind == "delivery"
