@@ -201,4 +201,99 @@ class PortalDatabaseTest {
         assertEquals(58_800L, movesB[0].amountMinor)
         assertEquals("synced", movesB[0].syncState)
     }
+
+    @Test
+    fun deleteOfflineShopMovementRecalculatesBalanceAndKeepsOtherShopsUntouched() = runTest {
+        val accKey = "distributor:d1"
+        val shopA = GroceryShopEntity(id = "shop-a", accountKey = accKey, name = "بقالة أ", balanceMinor = 700_000L, syncState = "synced")
+        val shopB = GroceryShopEntity(id = "shop-b", accountKey = accKey, name = "بقالة ب", balanceMinor = 150_000L, syncState = "synced")
+        dao.upsertShops(listOf(shopA, shopB))
+
+        dao.upsertMovements(
+            listOf(
+                LedgerMovementEntity(
+                    id = "m-a1",
+                    accountKey = accKey,
+                    groceryId = "shop-a",
+                    groceryName = "بقالة أ",
+                    kind = "payment",
+                    amountMinor = 500_000L,
+                    balanceAfterMinor = 500_000L,
+                    occurredAt = "2026-12-24T10:00:00Z",
+                    operationId = "op-a1",
+                    syncState = "synced"
+                ),
+                LedgerMovementEntity(
+                    id = "m-a2",
+                    accountKey = accKey,
+                    groceryId = "shop-a",
+                    groceryName = "بقالة أ",
+                    kind = "payment",
+                    amountMinor = 300_000L,
+                    balanceAfterMinor = 800_000L,
+                    occurredAt = "2026-12-24T11:00:00Z",
+                    operationId = "op-a2",
+                    syncState = "synced"
+                ),
+                LedgerMovementEntity(
+                    id = "m-a3",
+                    accountKey = accKey,
+                    groceryId = "shop-a",
+                    groceryName = "بقالة أ",
+                    kind = "credit",
+                    amountMinor = 100_000L,
+                    balanceAfterMinor = 700_000L,
+                    occurredAt = "2026-12-24T12:00:00Z",
+                    operationId = "op-a3",
+                    syncState = "synced"
+                ),
+                LedgerMovementEntity(
+                    id = "m-b1",
+                    accountKey = accKey,
+                    groceryId = "shop-b",
+                    groceryName = "بقالة ب",
+                    kind = "payment",
+                    amountMinor = 150_000L,
+                    balanceAfterMinor = 150_000L,
+                    occurredAt = "2026-12-24T12:30:00Z",
+                    operationId = "op-b1",
+                    syncState = "synced"
+                )
+            )
+        )
+
+        dao.deleteOfflineShopMovement(
+            accountKey = accKey,
+            shopId = "shop-a",
+            movementId = "stale-or-server-id",
+            operationId = "op-a2",
+            outboxOp = OutboxOpEntity(
+                operationId = "op-del-a2",
+                accountKey = accKey,
+                action = "shop.movement.delete",
+                payloadJson = """{"shopId":"shop-a","movementId":"m-a2","targetOperationId":"op-a2"}""",
+                createdAt = 999L
+            )
+        )
+
+        val movesAAsc = dao.getShopMovementsAsc(accKey, "shop-a")
+        assertEquals(2, movesAAsc.size)
+        assertEquals("op-a1", movesAAsc[0].operationId)
+        assertEquals(500_000L, movesAAsc[0].balanceAfterMinor)
+        assertEquals("op-a3", movesAAsc[1].operationId)
+        assertEquals(400_000L, movesAAsc[1].balanceAfterMinor)
+
+        val updatedA = dao.getShop(accKey, "shop-a")!!
+        assertEquals(400_000L, updatedA.balanceMinor)
+        assertEquals("pending", updatedA.syncState)
+
+        val untouchedB = dao.getShop(accKey, "shop-b")!!
+        assertEquals(150_000L, untouchedB.balanceMinor)
+        assertEquals("synced", untouchedB.syncState)
+        assertEquals(1, dao.getShopMovementsAsc(accKey, "shop-b").size)
+
+        val outbox = dao.getOutbox(accKey)
+        assertEquals(1, outbox.size)
+        assertEquals("shop.movement.delete", outbox[0].action)
+    }
 }

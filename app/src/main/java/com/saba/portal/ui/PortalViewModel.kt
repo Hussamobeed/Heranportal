@@ -229,6 +229,15 @@ class PortalViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun deleteShopMovement(movement: LedgerMovementEntity) {
+        val acc = activeAccount.value ?: return
+        launchTask {
+            repo.deleteShopMovement(acc.accountKey, movement)
+            PortalSyncWorker.enqueueNow(app)
+            _statusMessage.value = "تم حذف الحركة وإعادة احتساب الرصيد"
+        }
+    }
+
     fun decideOrder(order: GroceryOrderEntity, status: String, reason: String = "") {
         val acc = activeAccount.value ?: return
         launchTask {

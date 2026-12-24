@@ -793,6 +793,31 @@ class PortalRepository(
         movement
     }
 
+    suspend fun deleteShopMovement(
+        accountKey: String,
+        movement: LedgerMovementEntity
+    ) = withContext(Dispatchers.IO) {
+        val shopId = movement.groceryId ?: return@withContext
+        val opId = UUID.randomUUID().toString()
+        val payload = JSONObject()
+            .put("shopId", shopId)
+            .put("movementId", movement.id)
+            .put("targetOperationId", movement.operationId)
+        dao.deleteOfflineShopMovement(
+            accountKey = accountKey,
+            shopId = shopId,
+            movementId = movement.id,
+            operationId = movement.operationId,
+            outboxOp = OutboxOpEntity(
+                operationId = opId,
+                accountKey = accountKey,
+                action = "shop.movement.delete",
+                payloadJson = payload.toString(),
+                createdAt = System.currentTimeMillis()
+            )
+        )
+    }
+
     suspend fun decideGroceryOrder(
         accountKey: String,
         order: GroceryOrderEntity,

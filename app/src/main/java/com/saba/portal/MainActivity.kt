@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
@@ -481,10 +482,38 @@ class MainActivity : AppCompatActivity() {
                     badge = if (m.syncState == "synced") "متزامن" else "معلق",
                     trailing = "${if (isDebit) "+" else "-"} ${formatAmount(m.amountMinor, cur)}",
                     trailingColorRes = if (isDebit) R.color.m3_error else R.color.m3_secondary,
-                    onCardClick = m.groceryId?.let { id -> { openShopDetail(id) } }
+                    onCardClick = m.groceryId?.let { id -> { openShopDetail(id) } },
+                    secondaryLabel = if (!m.groceryId.isNullOrBlank()) "حذف" else "",
+                    onSecondary = if (!m.groceryId.isNullOrBlank()) ({
+                        confirmDeleteMovement(m, shopName)
+                    }) else null
                 )
             }
         )
+    }
+
+    private fun confirmDeleteMovement(movement: LedgerMovementEntity, shopName: String) {
+        val cur = vm.activeAccount.value?.currency ?: "ر.ي"
+        val kindLabel = PortalDialogs.accountingKindLabel(movement.kind)
+        val amountLabel = MoneyFormat.formatMinor(movement.amountMinor, cur)
+        val lines = buildList {
+            if (shopName.isNotBlank()) add("البقالة: $shopName")
+            add("النوع: $kindLabel")
+            add("المبلغ: $amountLabel")
+            if (movement.note.isNotBlank()) add("الوصف: ${movement.note}")
+            add("")
+            add("سيتم حذف هذه الحركة وإعادة احتساب رصيد البقالة تلقائياً.")
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("تأكيد حذف الحركة")
+            .setMessage(lines.joinToString("\n"))
+            .setPositiveButton("حذف") { _, _ ->
+                vm.deleteShopMovement(movement)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            ?.setTextColor(ContextCompat.getColor(this, R.color.m3_error))
     }
 
     private fun renderSettings() {

@@ -142,6 +142,40 @@ interface PortalDao {
         }
     }
 
+    @Query("DELETE FROM ledger_movements WHERE accountKey = :accountKey AND (id = :movementId OR operationId = :operationId)")
+    suspend fun deleteMovementByIdOrOp(accountKey: String, movementId: String, operationId: String)
+
+    @Query("SELECT * FROM ledger_movements WHERE accountKey = :accountKey AND groceryId = :shopId ORDER BY occurredAt ASC")
+    suspend fun getShopMovementsAsc(accountKey: String, shopId: String): List<LedgerMovementEntity>
+
+    @Transaction
+    suspend fun deleteOfflineShopMovement(
+        accountKey: String,
+        shopId: String,
+        movementId: String,
+        operationId: String,
+        outboxOp: OutboxOpEntity
+    ) {
+        deleteMovementByIdOrOp(accountKey, movementId, operationId)
+        val remaining = getShopMovementsAsc(accountKey, shopId)
+        var runningBalance = 0L
+        val recalculated = remaining.map { m ->
+            runningBalance += when (m.kind) {
+                "credit", "return" -> -m.amountMinor
+                else -> m.amountMinor
+            }
+            m.copy(balanceAfterMinor = runningBalance)
+        }
+        if (recalculated.isNotEmpty()) {
+            upsertMovements(recalculated)
+        }
+        val shop = getShop(accountKey, shopId)
+        if (shop != null) {
+            upsertShop(shop.copy(balanceMinor = runningBalance, syncState = "pending"))
+        }
+        enqueueOutbox(outboxOp)
+    }
+
     @Query("SELECT * FROM grocery_orders WHERE accountKey = :accountKey ORDER BY createdAt DESC")
     fun observeOrders(accountKey: String): Flow<List<GroceryOrderEntity>>
 
